@@ -1,0 +1,48 @@
+// Página "Sobre" estilizada inteiramente com Sass (pré-processador de CSS).
+// O Vite compila o .scss para CSS comum automaticamente (precisa do pacote "sass").
+
+// módulo de funções de cor do Sass (usado no hover lá embaixo)
+@use 'sass:color';
+
+// variáveis do Sass
+$cor-escura: #1d2b36;
+$cor-destaque: #ff6b35;
+$raio: 12px;
+
+// mixin: bloco de estilo reutilizável, chamado com @include
+@mixin cartao {
+  padding: 1.5rem 2rem;
+  border-radius: $raio;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+// aninhamento: os seletores de dentro só valem dentro de .sobre
+.sobre {
+  @include cartao;
+  max-width: 720px;
+
+  h1 {
+    margin-top: 0;
+    color: $cor-escura;
+  }
+
+  em {
+    color: $cor-destaque;
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  &__lista {
+    padding-left: 1.2rem;
+
+    li {
+      margin-bottom: 0.4rem;
+
+      // & = o próprio seletor pai (li:hover)
+      &:hover {
+        color: color.adjust($cor-destaque, $lightness: -10%); // laranja 10% mais escuro
+      }
+    }
+  }
+}

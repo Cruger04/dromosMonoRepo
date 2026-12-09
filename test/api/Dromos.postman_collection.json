@@ -1,0 +1,1682 @@
+{
+  "info": {
+    "name": "Dromos API",
+    "description": "Coleção de testes da API do Dromos (Back-End II). Variável base_url aponta para o Laravel Sail local. Rodar em ordem (Collection Runner): a pasta Autenticação faz login com o admin de teste e guarda o token (autenticação Bearer da coleção); as pastas da A4 criam, editam e removem registros de teste; a pasta Autorização confere os 403 de um usuário comum e faz logout. Usuários de teste: teste_usuario, teste_gerente e teste_admin @dromos.test, senha 12345678. A pasta Filtros (atividade 6) testa GET /atividades/filter com cada parâmetro e um combinado.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/api/v1"
+    },
+    {
+      "key": "usuario_teste_id",
+      "value": ""
+    },
+    {
+      "key": "atividade_teste_id",
+      "value": ""
+    },
+    {
+      "key": "participacao_teste_id",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "usuario_logado_id",
+      "value": ""
+    },
+    {
+      "key": "token_usuario_comum",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticação",
+      "item": [
+        {
+          "name": "Login com senha errada (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teste_admin@dromos.test\",\n  \"senha\": \"errada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Mensagem genérica\", () => pm.expect(pm.response.json().error).to.eql(\"E-mail ou senha inválidos.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Escrita sem login (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"sem login\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login por token (admin de teste)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teste_admin@dromos.test\",\n  \"senha\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test(\"Recebeu token\", () => pm.expect(corpo.token).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"token\", corpo.token);",
+                  "pm.collectionVariables.set(\"usuario_logado_id\", corpo.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuário logado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuario-logado",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuario-logado"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"É o admin\", () => pm.expect(pm.response.json().data.papel).to.eql(\"admin\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar meus tokens",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Usuários",
+      "item": [
+        {
+          "name": "Listar usuários (index)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios?perPage=5&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ],
+              "query": [
+                {
+                  "key": "perPage",
+                  "value": "5"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mostrar usuário (show)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "5"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cadastrar usuário (store)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome_usuario\": \"postman_teste\",\n  \"email\": \"postman_teste@dromos.com\",\n  \"senha\": \"12345678\",\n  \"senha_confirmation\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"usuario_teste_id\", pm.response.json().data.id);",
+                  "pm.test(\"Senha não aparece\", () => pm.expect(pm.response.json().data).to.not.have.property(\"senha_hash\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar usuário inválido (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nao-e-email\",\n  \"senha\": \"123\",\n  \"senha_confirmation\": \"999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Lista os erros\", () => pm.expect(pm.response.json().errors).to.include.keys(\"nome_usuario\", \"email\", \"senha\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar usuário (update)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuario_teste_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome_usuario\": \"postman_teste_editado\",\n  \"email\": \"postman_teste@dromos.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remover usuário (destroy)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuario_teste_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Atividades",
+      "item": [
+        {
+          "name": "Listar atividades (index)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista vem dentro de data', () => pm.expect(corpo.data).to.be.an('array'));",
+                  "pm.test('Respeita perPage=5 (valor-limite da paginação)', () => pm.expect(corpo.data.length).to.be.at.most(5));",
+                  "pm.test('Cada atividade tem titulo, data e organizador', () => {",
+                  "  corpo.data.forEach(a => pm.expect(a).to.include.keys('id', 'titulo', 'data_atividade', 'organizador'));",
+                  "});",
+                  "pm.test('Resposta em até 3 s (RNF04)', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades?perPage=5&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades"
+              ],
+              "query": [
+                {
+                  "key": "perPage",
+                  "value": "5"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mostrar atividade (show)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Atividade inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Id inexistente retorna 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Erro vem em JSON', () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/99999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "99999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cadastrar atividade (store)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"titulo\": \"Treino Postman\",\n  \"descricao\": \"Criada pela coleção\",\n  \"distancia_km\": 5.5,\n  \"data_atividade\": \"2026-12-10 07:00\",\n  \"publica\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"atividade_teste_id\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar atividade inválida (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": 999999,\n  \"data_atividade\": \"ontem\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar atividade (update)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/{{atividade_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "{{atividade_teste_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"titulo\": \"Treino Postman editado\",\n  \"distancia_km\": 10,\n  \"data_atividade\": \"2026-12-10 07:30\",\n  \"publica\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Participações",
+      "item": [
+        {
+          "name": "Listar participações (index)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes?perPage=5&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes"
+              ],
+              "query": [
+                {
+                  "key": "perPage",
+                  "value": "5"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mostrar participação (show)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Registrar participação (store)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atividade_id\": \"{{atividade_teste_id}}\",\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"status\": \"interessado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"participacao_teste_id\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Participação duplicada (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atividade_id\": \"{{atividade_teste_id}}\",\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"status\": \"confirmado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar participação (update)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes/{{participacao_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes",
+                "{{participacao_teste_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atividade_id\": \"{{atividade_teste_id}}\",\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"status\": \"confirmado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remover participação (destroy)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/participacoes/{{participacao_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "participacoes",
+                "{{participacao_teste_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remover atividade (destroy)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/{{atividade_teste_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "{{atividade_teste_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tem message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Autorização",
+      "item": [
+        {
+          "name": "Login usuário comum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teste_usuario@dromos.test\",\n  \"senha\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token_usuario_comum\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuário comum edita OUTRO usuário (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_logado_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuario_logado_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome_usuario\": \"invasor\",\n  \"email\": \"invasor@dromos.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_usuario_comum}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuário comum cria atividade em nome de outro (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": \"{{usuario_logado_id}}\",\n  \"titulo\": \"Fake\",\n  \"data_atividade\": \"2026-12-12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_usuario_comum}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuário comum troca papel - ability:admin (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_logado_id}}/papel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuario_logado_id}}",
+                "papel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"papel\": \"usuario\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_usuario_comum}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout do usuário comum (revoga o token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_usuario_comum}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token revogado não vale mais (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuario-logado",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuario-logado"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_usuario_comum}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout do admin (revoga o token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tokens/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tokens",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Filtros",
+      "item": [
+        {
+          "name": "Filtro sem parâmetros (todas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Filtro por distância (min e max)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});",
+                  "pm.test('Todas entre 5 e 10 km', () => corpo.data.forEach(a => pm.expect(a.distancia_km).to.be.within(5, 10)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?min=5&max=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "min",
+                  "value": "5"
+                },
+                {
+                  "key": "max",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro por título",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});",
+                  "pm.test('Título contém o texto', () => corpo.data.forEach(a => pm.expect(a.titulo.toLowerCase()).to.include('longão')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?titulo=Longão",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "titulo",
+                  "value": "Longão"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro por período (de/ate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});",
+                  "pm.test('Datas dentro de dezembro/2026', () => corpo.data.forEach(a => pm.expect(a.data_atividade.slice(0, 7)).to.eql('2026-12')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?de=2026-12-01&ate=2026-12-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "de",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "ate",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro por organizador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});",
+                  "pm.test('Organizador contém o texto', () => corpo.data.forEach(a => pm.expect(a.organizador.nome_usuario).to.include('teste')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?organizador=teste",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "organizador",
+                  "value": "teste"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro combinado (públicas de 5 km ou mais)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const corpo = pm.response.json();",
+                  "pm.test('Lista em data e total igual ao tamanho', () => {",
+                  "  pm.expect(corpo.data).to.be.an('array');",
+                  "  pm.expect(corpo.total).to.eql(corpo.data.length);",
+                  "});",
+                  "pm.test('Públicas e com 5 km ou mais', () => corpo.data.forEach(a => {",
+                  "  pm.expect(a.publica).to.eql(true);",
+                  "  pm.expect(a.distancia_km).to.be.at.least(5);",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?min=5&publica=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "min",
+                  "value": "5"
+                },
+                {
+                  "key": "publica",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro com parâmetro inválido (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Erro no campo min', () => pm.expect(pm.response.json().errors).to.have.property('min'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/atividades/filter?min=abc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "atividades",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "min",
+                  "value": "abc"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
+}
