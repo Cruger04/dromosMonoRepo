@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // as demais (Postman, apps) usam o token Bearer.
         $middleware->statefulApi();
 
-        // Deploy: o Heroku/Azure fica na frente da aplicação (proxy). trustProxies faz o Laravel
+        // Deploy: o Render (ou Heroku) fica na frente da aplicação (proxy). trustProxies faz o Laravel
         // confiar no cabeçalho X-Forwarded-Proto e saber que a requisição original veio em HTTPS
         // (necessário para o cookie de sessão "secure" e para as URLs saírem com https).
         $middleware->trustProxies(at: '*');
