@@ -29,9 +29,9 @@ Como funciona:
 - Fotos de perfil: `app/Services/FotoService.php` decide onde salvar pelo `FOTOS_DISK` —
   `public` no computador, `cloudinary` no deploy (SDK `cloudinary/cloudinary_php`). Também aceita `s3`
   (`league/flysystem-aws-s3-v3`). O `UsuarioController` e o `UsuarioResource` só chamam o service.
-- `bootstrap/app.php`: `trustProxies` (o Heroku/Azure fica na frente como proxy HTTPS).
+- `bootstrap/app.php`: `trustProxies` (o Render fica na frente como proxy HTTPS).
 - `AppServiceProvider`: força `https` em produção.
-- `Procfile` e `.htaccess` (Heroku), `.github/workflows/ci-cd.yml` (CI/CD) e `tests/Feature/DeployTest.php`.
+- `Dockerfile` e `docker/iniciar.sh` (Render), `Procfile`/`.htaccess` (Heroku), `.github/workflows/ci-cd.yml` (CI/CD) e `tests/Feature/DeployTest.php`.
 - `fakerphp/faker` está em `require` (não em `require-dev`) para os seeders rodarem também no servidor.
 
 ## Rodar no computador (Sail)
@@ -55,47 +55,89 @@ Site em **http://localhost:8080** (front e API). Usuários de teste: `teste_usua
 
 Testes: `sail npm run lint`, `sail npm test` (Vitest) e `sail artisan test` (Pest).
 
+## Onde fica cada coisa no deploy
+
+| Parte                 | Serviço        | Por quê                                                        |
+|-----------------------|----------------|----------------------------------------------------------------|
+| Aplicação (Laravel + React) | **Render** (Web Service com Docker, plano Free) | sobe o `Dockerfile` deste repositório |
+| Banco MySQL           | **Aiven** (MySQL, plano Free) | as migrations usam recursos do MySQL         |
+| Fotos de perfil       | **Cloudinary** (plano Free) | o disco do Render é apagado a cada deploy/reinício |
+| CI/CD                 | **GitHub Actions** | testa e, se passar, manda o Render publicar               |
+
+No plano Free o Render "dorme" depois de um tempo sem acesso; o primeiro acesso depois disso demora
+cerca de 1 minuto para acordar. Antes de apresentar, abrir o site uma vez.
+
 ## CI/CD (GitHub Actions)
 
 Arquivo `.github/workflows/ci-cd.yml`:
 
 - **CI** — a cada push/pull request: `composer install`, `npm ci`, ESLint, Vitest, `npm run build` e
   `php artisan test` com um MySQL de verdade (service do Actions).
-- **CD** — se a CI passar e o push for na `main`: `git push` para o Heroku, que faz o build e publica.
-  O `release` do `Procfile` roda `php artisan migrate --force` a cada versão nova.
+- **CD** — se a CI passar e o push for na `main`: chama o **Deploy Hook** do Render, que baixa o código,
+  monta a imagem pelo `Dockerfile` e publica. Ao subir, o container roda `php artisan migrate --force`
+  (`docker/iniciar.sh`).
 
-Secrets necessários no GitHub (Settings → Secrets and variables → Actions):
-`HEROKU_API_KEY` (Heroku → Account settings → API Key) e `HEROKU_APP_NAME`.
+Secret necessário no GitHub (Settings → Secrets and variables → Actions → New repository secret):
+`RENDER_DEPLOY_HOOK_URL` = a URL do Deploy Hook do Render.
 
-## Deploy no Heroku — passo a passo
+## Como o Dockerfile funciona
 
-```bash
-heroku login
-heroku create <nome-do-app>
-heroku buildpacks:add heroku/nodejs     # 1º: roda o "npm run build" (React)
-heroku buildpacks:add heroku/php        # 2º: composer install e servidor Apache (Procfile)
+1. **Etapa `front`** (imagem do Node): `npm ci` e `npm run build` → gera `public/build` (React compilado).
+2. **Etapa final** (imagem `php:8.5-apache`): instala as extensões do PHP (`pdo_mysql`...), aponta o Apache
+   para `public/`, roda `composer install --no-dev` e copia o `public/build` da etapa 1.
+3. **`docker/iniciar.sh`** (toda vez que o container sobe): ajusta a porta do Apache para `$PORT` (o Render
+   define), grava o certificado SSL do Aiven, roda as migrations, faz cache de config/rotas/views e liga o Apache.
 
-# banco MySQL (add-on). A URL de conexão vem em JAWSDB_URL
-heroku addons:create jawsdb:kitefin
-heroku config:set DB_CONNECTION=mysql DB_URL=$(heroku config:get JAWSDB_URL)
+## Deploy — passo a passo
 
-heroku config:set APP_NAME=Dromos APP_ENV=production APP_DEBUG=false \
-  APP_KEY=$(./vendor/bin/sail artisan key:generate --show) \
-  APP_URL=https://<nome-do-app>.herokuapp.com \
-  APP_LOCALE=pt_BR APP_FAKER_LOCALE=pt_BR \
-  SESSION_DRIVER=database SESSION_SECURE_COOKIE=true CACHE_STORE=database \
-  LOG_CHANNEL=errorlog \
-  FOTOS_DISK=cloudinary CLOUDINARY_URL="cloudinary://<api_key>:<api_secret>@<cloud_name>"
+### 1. Banco no Aiven
+1. Criar conta em aiven.io → **Create service** → **MySQL** → plano **Free**.
+2. Na página do serviço (aba *Overview* → *Connection information*), anotar: **Host**, **Port**, **User**,
+   **Password**, **Database name** (`defaultdb`) e baixar o **CA certificate** (`ca.pem`).
 
-git push heroku main                    # primeiro deploy (depois o GitHub Actions faz sozinho)
-heroku run php artisan db:seed --force  # dados de exemplo (uma vez)
-```
+### 2. Cloudinary
+1. Criar conta em cloudinary.com (plano Free).
+2. Dashboard → **API Keys** → copiar a **API environment variable**
+   (`cloudinary://<api_key>:<api_secret>@<cloud_name>`).
 
-`LOG_CHANNEL=errorlog` manda os erros para o `heroku logs --tail`.
+### 3. Aplicação no Render
+1. Criar conta em render.com entrando com o GitHub.
+2. **New** → **Web Service** → escolher o repositório `dromosMonoRepo` → Language **Docker** →
+   Instance Type **Free**.
+3. **Environment Variables** (o `APP_KEY` sai de `./vendor/bin/sail artisan key:generate --show`):
 
-### Storage (upload das fotos)
+| Variável | Valor |
+|----------|-------|
+| `APP_NAME` | `Dromos` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | `base64:...` |
+| `APP_URL` | `https://<nome>.onrender.com` |
+| `APP_LOCALE` / `APP_FAKER_LOCALE` | `pt_BR` |
+| `LOG_CHANNEL` | `stderr` (erros aparecem em *Logs* no Render) |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` / `DB_PORT` / `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | os do Aiven |
+| `MYSQL_SSL_CA_CERT` | o conteúdo inteiro do `ca.pem` do Aiven |
+| `SESSION_DRIVER` | `database` |
+| `SESSION_SECURE_COOKIE` | `true` |
+| `CACHE_STORE` | `database` |
+| `FOTOS_DISK` | `cloudinary` |
+| `CLOUDINARY_URL` | `cloudinary://...` |
 
-O disco do Heroku é **apagado a cada deploy/reinício**: um arquivo salvo em `storage/app/public` some.
+4. Criar o serviço. O primeiro deploy demora alguns minutos (build da imagem).
+5. Dados de exemplo (uma vez): no Render, aba **Shell** → `php artisan db:seed --force`.
+   (Se o Shell não estiver disponível no plano Free, rodar do computador apontando para o Aiven:
+   `DB_HOST=... DB_PORT=... DB_DATABASE=defaultdb DB_USERNAME=... DB_PASSWORD=... MYSQL_ATTR_SSL_CA=ca.pem php artisan db:seed --force`.)
+
+### 4. Ligar o CI/CD
+1. No Render: **Settings** → **Build & Deploy** → *Auto-Deploy* = **No** (quem dispara é o GitHub Actions,
+   só depois dos testes) → copiar o **Deploy Hook**.
+2. No GitHub: criar o secret `RENDER_DEPLOY_HOOK_URL` com essa URL.
+3. Qualquer push na `main` → Actions roda os testes → se passar, chama o hook → Render publica.
+
+## Storage (upload das fotos)
+
+O disco do servidor é **apagado a cada deploy/reinício**: um arquivo salvo em `storage/app/public` some.
 Por isso, no deploy, as fotos vão para o **Cloudinary** (serviço de imagens na nuvem):
 
 1. O front manda a foto (`FormData`, campo `foto`) para `POST /api/v1/usuarios/{id}/foto`.
@@ -105,13 +147,10 @@ Por isso, no deploy, as fotos vão para o **Cloudinary** (serviço de imagens na
    que o front usa no `<img src>`.
 4. Ao trocar a foto ou excluir a conta, `FotoService::apagar()` remove a imagem antiga (`destroy`).
 
-A variável `CLOUDINARY_URL` fica no painel do Cloudinary (Dashboard → API Keys → "API environment variable").
 Para usar S3 em vez do Cloudinary: `FOTOS_DISK=s3` e as variáveis `AWS_*`.
 
-## Azure (alternativa)
+## Heroku (alternativa)
 
-O mesmo código roda no Azure App Service (Linux, PHP 8.x) com Azure Database for MySQL.
-O Deployment Center do App Service gera um workflow do GitHub Actions; os passos de teste deste
-`ci-cd.yml` podem ser mantidos e o job `deploy` trocado pelo do Azure. As variáveis de ambiente
-são as mesmas (em Configuração → Configurações do aplicativo). No App Service Linux o servidor é nginx:
-a raiz do site precisa apontar para `public/`.
+O `Procfile` e o `.htaccess` deixam o projeto pronto também para o Heroku (buildpacks `heroku/nodejs` e
+`heroku/php`, add-on JawsDB MySQL com `DB_URL`), como no exemplo do professor. As variáveis são as mesmas
+da tabela acima. Nesse caso o job `deploy` do workflow volta a ser um `git push` para o Heroku.

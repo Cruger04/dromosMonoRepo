@@ -1,7 +1,7 @@
 # CI/CD do Dromos (GitHub Actions)
 # CI (integração contínua): a cada push ou pull request, instala tudo, roda lint, testes do front,
 #    build do React e testes do Laravel num MySQL de verdade.
-# CD (entrega contínua): se a CI passar E o push for na main, publica no Heroku.
+# CD (entrega contínua): se a CI passar E o push for na main, publica no Render.
 name: CI/CD
 
 on:
@@ -81,15 +81,16 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # o Heroku precisa do histórico completo para receber o push
-
-      # Envia o código para o git do Heroku. Lá o buildpack do Node roda o "npm run build"
-      # e o do PHP roda o "composer install"; depois o Procfile roda as migrations (release).
-      # HEROKU_API_KEY e HEROKU_APP_NAME ficam em Settings > Secrets and variables > Actions.
-      - name: Deploy no Heroku
+      # Deploy Hook do Render: uma URL secreta que, ao ser chamada, faz o Render baixar a main
+      # do GitHub, montar a imagem pelo Dockerfile e publicar a versão nova.
+      # A URL fica em Settings > Secrets and variables > Actions, com o nome RENDER_DEPLOY_HOOK_URL
+      # (no Render: Settings > Deploy Hook). No Render, o Auto-Deploy fica desligado, para o deploy
+      # acontecer só depois que os testes passarem aqui.
+      - name: Deploy no Render
         env:
-          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
-          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
-        run: git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP_NAME}.git" HEAD:refs/heads/main
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Secret RENDER_DEPLOY_HOOK_URL não configurado"; exit 1
+          fi
+          curl --fail -sS -X POST "$RENDER_DEPLOY_HOOK_URL"
