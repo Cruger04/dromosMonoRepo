@@ -17,6 +17,13 @@ fi
 # cria/atualiza as tabelas a cada deploy (--force porque em produção o Laravel pede confirmação)
 php artisan migrate --force
 
+# Dados de exemplo (seeders) só quando o banco ainda não tem usuários: roda no primeiro deploy
+# e nos seguintes não faz nada (rodar de novo daria erro de e-mail repetido).
+TOTAL=$(php artisan tinker --execute='echo App\Models\Usuario::count();' | tail -n 1)
+if [ "$TOTAL" = "0" ]; then
+    php artisan db:seed --force
+fi
+
 # cache das configurações e rotas: o Laravel responde mais rápido em produção
 php artisan config:cache
 php artisan route:cache

@@ -125,7 +125,7 @@ Secret necessário no GitHub (Settings → Secrets and variables → Actions →
 | `CLOUDINARY_URL` | `cloudinary://...` |
 
 4. Criar o serviço. O primeiro deploy demora alguns minutos (build da imagem).
-5. Dados de exemplo (uma vez): no Render, aba **Shell** → `php artisan db:seed --force`.
+5. Dados de exemplo: automáticos. No primeiro deploy, com o banco vazio, o `docker/iniciar.sh` roda os seeders.
    (Se o Shell não estiver disponível no plano Free, rodar do computador apontando para o Aiven:
    `DB_HOST=... DB_PORT=... DB_DATABASE=defaultdb DB_USERNAME=... DB_PASSWORD=... MYSQL_ATTR_SSL_CA=ca.pem php artisan db:seed --force`.)
 
