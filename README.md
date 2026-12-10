@@ -1,5 +1,6 @@
 # Dromos — Deploy (monorepo)
 
+**Site no ar:** https://dromosmonorepo.onrender.com (plano gratuito do Render: o primeiro acesso pode levar até 1 minuto para o servidor iniciar).
 Repositório **só para o deploy** do Dromos: o back-end (Laravel) e o front-end (React) no mesmo projeto.
 O código de cada parte é desenvolvido nos repositórios próprios e copiado para cá:
 
